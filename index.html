@@ -1,0 +1,183 @@
+&lt;!DOCTYPE html&gt;
+&lt;html lang="th"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8" /&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+  &lt;title&gt;แดชบอร์ดวิเคราะห์การจราจร จังหวัดนนทบุรี&lt;/title&gt;
+  &lt;script src="https://cdn.jsdelivr.net/npm/chart.js"&gt;&lt;/script&gt;
+  &lt;style&gt;
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; font-family: "Sarabun", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1200px; margin: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; }
+    .btn { background: var(--accent); color: #0f172a; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--card); border-radius: 12px; padding: 18px; border: 1px solid rgba(255,255,255,0.06); }
+    .kpi-label { color: var(--muted); font-size: 0.85rem; }
+    .kpi-value { font-size: 1.8rem; font-weight: bold; margin-top: 6px; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 0.92rem; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: bold; }
+    .high { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .medium { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .low { background: rgba(34,197,94,0.2); color: #86efac; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="container"&gt;
+    &lt;header&gt;
+      &lt;div&gt;
+        &lt;h1&gt;แดชบอร์ดคำนวณการจราจรติดขัด จังหวัดนนทบุรี&lt;/h1&gt;
+        &lt;div class="subtitle"&gt;ติดตามความหนาแน่นและความเร็วเฉลี่ย 6 จุดสำคัญ&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;button class="btn" onclick="updateTraffic()"&gt;อัปเดตข้อมูลจำลอง&lt;/button&gt;
+    &lt;/header&gt;
+
+    &lt;div class="kpi-grid"&gt;
+      &lt;div class="card"&gt;
+        &lt;div class="kpi-label"&gt;ดัชนีรถติดเฉลี่ย&lt;/div&gt;
+        &lt;div class="kpi-value" id="avgIndex"&gt;--%&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class="card"&gt;
+        &lt;div class="kpi-label"&gt;ความเร็วเฉลี่ยรวม&lt;/div&gt;
+        &lt;div class="kpi-value" id="avgSpeed"&gt;-- กม./ชม.&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class="card"&gt;
+        &lt;div class="kpi-label"&gt;จุดที่หนาแน่นที่สุด&lt;/div&gt;
+        &lt;div class="kpi-value" id="worstSpot" style="font-size:1.25rem;"&gt;--&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class="card"&gt;
+        &lt;div class="kpi-label"&gt;เวลาที่สูญเสียเฉลี่ย&lt;/div&gt;
+        &lt;div class="kpi-value" id="avgDelay"&gt;-- นาที&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="charts"&gt;
+      &lt;div class="card"&gt;
+        &lt;h3&gt;ระดับความหนาแน่น (%) แยกตามจุด&lt;/h3&gt;
+        &lt;canvas id="congestionChart"&gt;&lt;/canvas&gt;
+      &lt;/div&gt;
+      &lt;div class="card"&gt;
+        &lt;h3&gt;ความเร็วเฉลี่ย (กม./ชม.)&lt;/h3&gt;
+        &lt;canvas id="speedChart"&gt;&lt;/canvas&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="card"&gt;
+      &lt;h3&gt;รายละเอียดทั้ง 6 จุดสำคัญ&lt;/h3&gt;
+      &lt;table&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;
+            &lt;th&gt;จุดสำคัญ&lt;/th&gt;
+            &lt;th&gt;ความหนาแน่น&lt;/th&gt;
+            &lt;th&gt;ความเร็วเฉลี่ย&lt;/th&gt;
+            &lt;th&gt;เวลาหน่วง&lt;/th&gt;
+            &lt;th&gt;สถานะ&lt;/th&gt;
+          &lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody id="tableBody"&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;script&gt;
+    const spots = [
+      { name: "แยกแคราย (MRT สายสีชมพู)", congestion: 88, speed: 12, delay: 24 },
+      { name: "เดอะมอลล์ ไลฟ์สโตร์ งามวงศ์วาน", congestion: 82, speed: 15, delay: 19 },
+      { name: "แยกปากเกร็ด", congestion: 74, speed: 20, delay: 14 },
+      { name: "ถนนแจ้งวัฒนะ", congestion: 68, speed: 24, delay: 11 },
+      { name: "สะพานพระนั่งเกล้า", congestion: 55, speed: 32, delay: 7 },
+      { name: "สามแยกบางใหญ่", congestion: 61, speed: 28, delay: 9 }
+    ];
+
+    const cCtx = document.getElementById("congestionChart");
+    const sCtx = document.getElementById("speedChart");
+
+    const congestionChart = new Chart(cCtx, {
+      type: "bar",
+      data: {
+        labels: spots.map(s =&gt; s.name),
+        datasets: [{
+          label: "ความหนาแน่น (%)",
+          data: spots.map(s =&gt; s.congestion),
+          backgroundColor: "#ef4444",
+          borderRadius: 6
+        }]
+      },
+      options: { scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+
+    const speedChart = new Chart(sCtx, {
+      type: "bar",
+      data: {
+        labels: spots.map(s =&gt; s.name),
+        datasets: [{
+          label: "ความเร็ว (กม./ชม.)",
+          data: spots.map(s =&gt; s.speed),
+          backgroundColor: "#38bdf8",
+          borderRadius: 6
+        }]
+      },
+      options: { scales: { y: { beginAtZero: true } } }
+    });
+
+    function getStatus(val) {
+      if (val &gt;= 75) return ['&lt;span class="badge high"&gt;หนาแน่นมาก&lt;/span&gt;'];
+      if (val &gt;= 55) return ['&lt;span class="badge medium"&gt;ปานกลาง&lt;/span&gt;'];
+      return ['&lt;span class="badge low"&gt;คล่องตัว&lt;/span&gt;'];
+    }
+
+    function render() {
+      const avgIdx = Math.round(spots.reduce((a, b) =&gt; a + b.congestion, 0) / spots.length);
+      const avgSpd = Math.round(spots.reduce((a, b) =&gt; a + b.speed, 0) / spots.length);
+      const avgDly = Math.round(spots.reduce((a, b) =&gt; a + b.delay, 0) / spots.length);
+      const worst = [...spots].sort((a, b) =&gt; b.congestion - a.congestion)[0];
+
+      document.getElementById("avgIndex").textContent = avgIdx + "%";
+      document.getElementById("avgSpeed").textContent = avgSpd + " กม./ชม.";
+      document.getElementById("avgDelay").textContent = avgDly + " นาที";
+      document.getElementById("worstSpot").textContent = worst.name;
+
+      document.getElementById("tableBody").innerHTML = spots.map(s =&gt; `
+        &lt;tr&gt;
+          &lt;td&gt;${s.name}&lt;/td&gt;
+          &lt;td&gt;${s.congestion}%&lt;/td&gt;
+          &lt;td&gt;${s.speed} กม./ชม.&lt;/td&gt;
+          &lt;td&gt;${s.delay} นาที&lt;/td&gt;
+          &lt;td&gt;${getStatus(s.congestion)}&lt;/td&gt;
+        &lt;/tr&gt;
+      `).join("");
+
+      congestionChart.data.datasets[0].data = spots.map(s =&gt; s.congestion);
+      speedChart.data.datasets[0].data = spots.map(s =&gt; s.speed);
+      congestionChart.update();
+      speedChart.update();
+    }
+
+    function updateTraffic() {
+      spots.forEach(s =&gt; {
+        s.congestion = Math.min(98, Math.max(25, s.congestion + Math.floor(Math.random() * 21 - 10)));
+        s.speed = Math.max(8, Math.round(60 * (1 - s.congestion / 110)));
+        s.delay = Math.max(2, Math.round(s.congestion * 0.28));
+      });
+      render();
+    }
+
+    render();
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
